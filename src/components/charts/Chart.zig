@@ -279,6 +279,8 @@ pub const Chart = struct {
     /// Point with optional stacked values
     pub const Point = struct {
         x: f64,
+        /// NaN for no value: a line or an area breaks there, as across a
+        /// time nothing was measured.
         y: f64 = 0,
         label: ?[]const u8 = null,
         // NEW: For stacked bars - array of values that stack on top of each other
@@ -769,10 +771,10 @@ pub const Chart = struct {
                             }
                             try all_y.append(pos_sum);
                             try all_y.append(neg_sum);
-                        } else {
+                        } else if (!std.math.isNan(p.y)) {
                             try all_y.append(p.y);
                         }
-                    } else {
+                    } else if (!std.math.isNan(p.y)) {
                         try all_y.append(p.y);
                     }
                 }
@@ -1444,10 +1446,7 @@ pub const Chart = struct {
             points[i] = .{ x_scale.scale(p.x), y_scale.scale(p.y) };
         }
 
-        const path_d = if (smooth)
-            try path_util.smoothLine(self.allocator, points, 1.0)
-        else
-            try self.straightLine(points);
+        const path_d = try linePath(self.allocator, points, smooth, null);
 
         var path_id_buf: [64]u8 = undefined;
         const path_id = try std.fmt.bufPrint(&path_id_buf, "chart-{d}-line_path", .{series_index});
@@ -1466,6 +1465,7 @@ pub const Chart = struct {
 
         if (s.options.show_dots) {
             for (points, 0..) |pt, point_index| {
+                if (std.math.isNan(pt[1])) continue;
                 var id_buf: [64]u8 = undefined;
                 const id = try std.fmt.bufPrint(&id_buf, "chart-{d}-{d}-dot", .{ series_index, point_index });
 
@@ -1495,24 +1495,10 @@ pub const Chart = struct {
         }
 
         const baseline = y_scale.scale(y_scale.domainMin());
-
-        var path = path_util.PathBuilder.init(self.allocator);
-        defer path.deinit();
-
-        const line_d = if (smooth)
-            try path_util.smoothLine(self.allocator, points, 1.0)
-        else
-            try self.straightLine(points);
-        defer self.allocator.free(line_d);
-
-        try path.buffer.appendSlice(path.allocator, line_d);
-        try path.lineTo(points[points.len - 1][0], baseline);
-        try path.lineTo(points[0][0], baseline);
-        try path.closePath();
+        const path_d = try linePath(self.allocator, points, smooth, baseline);
 
         var path_id_buf: [64]u8 = undefined;
         const path_id = try std.fmt.bufPrint(&path_id_buf, "chart-{d}-area_path", .{series_index});
-        const path_d = path.slice();
         var class_buf: [64]u8 = undefined;
         try svg.path(path_d, .{
             .id = path_id,
@@ -1801,11 +1787,41 @@ pub const Chart = struct {
         self.legend_items = try items.toOwnedSlice();
     }
 
-    fn straightLine(self: *Chart, points: [][2]f64) ![]u8 {
-        var path = path_util.PathBuilder.init(self.allocator);
+    /// The line through `points`, broken where a point's y is NaN; with
+    /// `baseline`, each piece closed down to it, for an area.
+    fn linePath(allocator: std.mem.Allocator, points: []const [2]f64, smooth: bool, baseline: ?f64) ![]u8 {
+        var path = path_util.PathBuilder.init(allocator);
+        defer path.deinit();
+        var start: usize = 0;
+        while (start < points.len) {
+            if (std.math.isNan(points[start][1])) {
+                start += 1;
+                continue;
+            }
+            var end = start;
+            while (end < points.len and !std.math.isNan(points[end][1])) end += 1;
+            const piece = points[start..end];
+            const d = if (smooth)
+                try path_util.smoothLine(allocator, piece, 1.0)
+            else
+                try straightLine(allocator, piece);
+            defer allocator.free(d);
+            try path.buffer.appendSlice(path.allocator, d);
+            if (baseline) |b| {
+                try path.lineTo(piece[piece.len - 1][0], b);
+                try path.lineTo(piece[0][0], b);
+                try path.closePath();
+            }
+            start = end;
+        }
+        return path.toOwnedSlice();
+    }
+
+    fn straightLine(allocator: std.mem.Allocator, points: []const [2]f64) ![]u8 {
+        var path = path_util.PathBuilder.init(allocator);
         defer path.deinit();
 
-        if (points.len == 0) return try self.allocator.dupe(u8, "");
+        if (points.len == 0) return try allocator.dupe(u8, "");
 
         try path.moveTo(points[0][0], points[0][1]);
         for (points[1..]) |pt| {
@@ -2130,6 +2146,7 @@ pub const Chart = struct {
             if (s.type != .stacked_bar and !self.isShown(series_idx)) continue;
             for (s.data) |p| {
                 if (p.x < lo or p.x > hi) continue;
+                if (p.stack == null and std.math.isNan(p.y)) continue;
                 const dist = @abs(p.x - data_x);
                 if (dist < closest_dist) {
                     closest_dist = dist;
@@ -2146,6 +2163,7 @@ pub const Chart = struct {
             if (s.type != .stacked_bar and !self.isShown(series_idx)) continue;
             for (s.data, 0..) |p, point_idx| {
                 if (@abs(p.x - target_x) >= 0.0001) continue;
+                if (p.stack == null and std.math.isNan(p.y)) continue;
                 const screen_x: f32 = @as(f32, @floatCast(x_scale.scale(p.x))) + left;
                 const color = s.options.color orelse Vapor.Types.Color.hex(self.config.palette.get(series_idx));
 
@@ -2679,6 +2697,29 @@ test "tick labels show the decimals their step needs" {
     try std.testing.expectEqualStrings("0.05", formatNumber(&buf, 0.05, decimalsFor(0.05)));
     // Not "-0.0" for a tick a hair below zero.
     try std.testing.expectEqualStrings("0.0", formatNumber(&buf, -1e-12, decimalsFor(0.2)));
+}
+
+test "a line breaks where a point has no value, and an area closes each piece" {
+    const nan = std.math.nan(f64);
+    const points = [_][2]f64{ .{ 0, 10 }, .{ 1, 20 }, .{ 2, nan }, .{ 3, nan }, .{ 4, 30 }, .{ 5, 40 } };
+
+    const line = try Chart.linePath(std.testing.allocator, &points, false, null);
+    defer std.testing.allocator.free(line);
+    try std.testing.expectEqualStrings("M0.00,10.00L1.00,20.00M4.00,30.00L5.00,40.00", line);
+
+    const area = try Chart.linePath(std.testing.allocator, &points, false, 50);
+    defer std.testing.allocator.free(area);
+    try std.testing.expectEqualStrings("M0.00,10.00L1.00,20.00L1.00,50.00L0.00,50.00ZM4.00,30.00L5.00,40.00L5.00,50.00L4.00,50.00Z", area);
+
+    const smooth = try Chart.linePath(std.testing.allocator, &points, true, null);
+    defer std.testing.allocator.free(smooth);
+    try std.testing.expectEqual(2, std.mem.count(u8, smooth, "M"));
+    try std.testing.expect(std.mem.indexOf(u8, smooth, "nan") == null);
+
+    // Nothing but gaps draws nothing.
+    const none = try Chart.linePath(std.testing.allocator, &.{ .{ 0, nan }, .{ 1, nan } }, false, 50);
+    defer std.testing.allocator.free(none);
+    try std.testing.expectEqualStrings("", none);
 }
 
 fn findMin(data: []const f64) f64 {
