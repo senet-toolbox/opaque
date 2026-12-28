@@ -385,7 +385,6 @@ pub const Chart = struct {
 
     fn calculateBounds(config: Config) Bounds {
         var bounds = Bounds{};
-        if (!Vapor.lib.isWasi) return bounds;
         bounds.x = @floatFromInt(config.margin.left);
         bounds.y = @floatFromInt(config.margin.top);
         bounds.width = @floatFromInt(config.width -| config.margin.left -| config.margin.right);
@@ -621,8 +620,15 @@ pub const Chart = struct {
 
     // ============ Building ============
 
+    /// Whether there is a page to draw on: in a browser or a native window. A
+    /// page being prerendered gets its charts once it is shown.
+    fn isOnScreen() bool {
+        if (Vapor.lib.isWasi) return true;
+        return @hasDecl(Vapor.lib, "Native") and Vapor.lib.Native.host != null;
+    }
+
     pub fn build(self: *Chart) !void {
-        if (!Vapor.lib.isWasi) return;
+        if (!isOnScreen()) return;
 
         var svg = Svg.init(self.allocator);
         errdefer svg.deinit();
@@ -2519,6 +2525,8 @@ pub const Chart = struct {
                     if (self.config.show_line) {
                         Box()
                             .ref(&tooltip.line_binded)
+                            // Natively inline CSS has no effect; in a browser it wins.
+                            .opacity(if (tooltip.hide) 0 else 1)
                             .inlineStyle("pointer-events: none; transform: translate3d({d}px, 0, 0); opacity: {s}; visibility: {s}; transition: {s};", .{ tooltip.line_x, tip.opacity, tip.visibility, tip.transition })
                             .pos(.tl(.px(@floatFromInt(self.config.margin.top)), .px(0), .absolute))
                             .width(.px(1))
@@ -2528,6 +2536,7 @@ pub const Chart = struct {
                     }
                     Box()
                         .ref(&tooltip.binded)
+                        .opacity(if (tooltip.hide) 0 else 1)
                         // It follows the pointer; it must never catch it. A
                         // render keeps it where, and as, the pointer left it.
                         .inlineStyle("pointer-events: none; transform: translate3d({d}px, {d}px, 0); opacity: {s}; visibility: {s}; transition: {s};", .{ tooltip.left, tooltip.top, tip.opacity, tip.visibility, tip.transition })

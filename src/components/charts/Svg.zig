@@ -59,12 +59,13 @@ pub const Svg = struct {
         try self.buffer.appendSlice(self.allocator, "</g>\n");
     }
 
+    /// The colour as CSS, in frame memory.
     pub fn convertColor(color: Vapor.Types.Color) []const u8 {
         var w: Writer = undefined;
         var buffer: [4096]u8 = undefined;
         w.init(&buffer);
         color.toCss(&w) catch unreachable;
-        return w.buffer[0..w.pos];
+        return Vapor.arena(.frame).dupe(u8, buffer[0..w.pos]) catch "";
     }
 
     pub fn line(self: *Svg, x1: f64, y1: f64, x2: f64, y2: f64, opts: LineOpts) !void {

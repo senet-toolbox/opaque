@@ -801,15 +801,16 @@ fn renderLabel(
 ) Vapor.Builder(.pure) {
     return Label(label)
         .background(background)
-        .pos(.{ .left = .px(label_left), .type = .absolute, .top = if (trans == -50) .percent(50) else .percent(0) })
+        .pos(.{ .left = .px(label_left), .type = .absolute, .top = if (trans == -50) .percent(50) else .percent(0), .z_index = @intFromFloat(z_index) })
+        .transform(.{ .trans_y = -50, .scale_size = scale, .size_type = .percent, .type = &.{ .translateY, .scale } })
+        .layout(.center)
         .padding(.horizontal(2))
         .transition(.{
             .properties = &.{ .transform, .left, .top },
             .duration = 100,
             .timing = .easeInOut,
         })
-        .font(14, 300, text_color)
-        .inlineStyle("transform: translateY({d}%) scale({d}); z-index: {d}; text-align: center;", .{ -50, scale, z_index });
+        .font(14, 300, text_color);
 }
 
 // ============================================================================
