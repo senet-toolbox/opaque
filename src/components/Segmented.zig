@@ -47,8 +47,8 @@ pub fn render(chosen: *usize, labels: []const []const u8, options: Options) void
             Button(pick, .{ chosen, i, options.on_change })
                 .id(itemId(chosen, i))
                 .a11y(Vapor.Accessibility.init()
-                .setRole(.radio)
-                .setChecked(if (on) .true_val else .false_val))
+                    .setRole(.radio)
+                    .setChecked(if (on) .true_val else .false_val))
                 // One tab stop: the chosen option.
                 .tabIndex(if (on) 0 else -1)
                 .width(if (options.full_width) .grow else .fit)

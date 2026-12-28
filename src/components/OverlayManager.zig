@@ -44,7 +44,7 @@ fn onKeyDown(evt: *Vapor.Event) void {
 pub fn register(event_type: EventType, cb: anytype, args: anytype) void {
     const erased = Vapor.lib.ErasedEventCallback.make(Vapor.arena(.persist), event_type, cb, args) catch unreachable;
 
-    const stable_id = @intFromEnum(event_type);
+    const stable_id = @backingInt(event_type);
     stack.append(.{ .id = stable_id, .erased_cb = erased }) catch unreachable;
 }
 

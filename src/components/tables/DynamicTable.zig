@@ -883,7 +883,7 @@ pub fn DynamicTable(
         fn matchesSearch(key: []const u8, item: DynamicRow, query: []const u8) bool {
             if (query.len == 0) return true;
             const value = item.get(key) orelse return false;
-            return std.ascii.indexOfIgnoreCase(fieldToString(value), query) != null;
+            return std.ascii.findIgnoreCase(fieldToString(value), query) != null;
         }
 
         fn fieldToString(value: Value) []const u8 {

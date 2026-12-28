@@ -378,15 +378,7 @@ pub fn Table(
         }
     }
 
-    const IdType = comptime blk: {
-        const fields = @typeInfo(T).@"struct".fields;
-        for (fields) |field| {
-            if (std.mem.eql(u8, field.name, "id")) {
-                break :blk field.type;
-            }
-        }
-        unreachable;
-    };
+    const IdType = @FieldType(T, "id");
 
     const SelectType = Select(usize);
 
@@ -953,14 +945,14 @@ pub fn Table(
                     // We only apply the filter logic if this specific column allows filtering
                     if (col.filter) {
                         // We need to look up the field type at comptime to get its enum values
-                        const fields = @typeInfo(T).@"struct".fields;
+                        const info = @typeInfo(T).@"struct";
 
-                        inline for (fields) |field| {
-                            if (comptime std.mem.eql(u8, field.name, col.key)) {
+                        inline for (info.field_names, info.field_types) |name, FieldType| {
+                            if (comptime std.mem.eql(u8, name, col.key)) {
 
                                 // Ensure this is actually an enum field
-                                if (@typeInfo(field.type) == .@"enum") {
-                                    const all_enum_values = std.enums.values(field.type);
+                                if (@typeInfo(FieldType) == .@"enum") {
+                                    const all_enum_values = std.enums.values(FieldType);
                                     var is_filtering_this_col = false;
 
                                     // Check if ANY value belonging to this column's enum type is currently selected
@@ -999,7 +991,7 @@ pub fn Table(
             const value = @field(item, key);
             const value_str = fieldToString(value);
 
-            return std.ascii.indexOfIgnoreCase(value_str, query) != null;
+            return std.ascii.findIgnoreCase(value_str, query) != null;
         }
 
         fn matchesFilter(table: *Self, comptime key: []const u8, item: T) bool {
@@ -1038,7 +1030,7 @@ pub fn Table(
                             }
                             return false;
                         },
-                        .@"enum" => @intFromEnum(val1) < @intFromEnum(val2),
+                        .@"enum" => @backingInt(val1) < @backingInt(val2),
                         .int, .float => val1 < val2,
                         else => Vapor.print(.err, "Sorting not supported for {any}", .{@typeInfo(@TypeOf(val1))}),
                     };
@@ -1931,7 +1923,7 @@ pub fn Table(
                                             });
                                         });
 
-                                        const fields = @typeInfo(T).@"struct".fields;
+                                        const info = @typeInfo(T).@"struct";
                                         Box().width(.px(table.row_width - table.style.checkbox_width)).height(.px(table.style.row_height)).layout(.left_center).children({
                                             inline for (table_columns, 0..) |column, i| {
                                                 const row: Vapor.Builder(.pure) = Vapor.Row();
@@ -2005,9 +1997,7 @@ pub fn Table(
                                                     .inlineStyle("transform: translate({d}px, {d}px)", .{ table.filter_right, table.filter_top })
                                                     .children({
                                                     if (column.filter and table.show_filter and table.clicked_index == i) {
-                                                        inline for (fields) |field| {
-                                                            const name = field.name;
-                                                            const field_type = field.type;
+                                                        inline for (info.field_names, info.field_types) |name, field_type| {
                                                             if (std.mem.eql(u8, column.key, name)) {
                                                                 if (@typeInfo(field_type) == .@"enum") {
                                                                     FilterSelect(table, field_type, std.enums.values(field_type));

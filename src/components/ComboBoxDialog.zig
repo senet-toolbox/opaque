@@ -263,7 +263,7 @@ pub fn ComboBoxDialog(comptime T: type) type {
 
             for (combobox.groups.items) |*group| {
                 for (group.items) |*item| {
-                    if (std.ascii.indexOfIgnoreCase(item.label, text) != null) {
+                    if (std.ascii.findIgnoreCase(item.label, text) != null) {
                         item.is_shown = true;
                         if (combobox.hovered_item == null) {
                             combobox.hovered_item = item; // Auto-select first match

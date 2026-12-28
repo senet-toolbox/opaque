@@ -2,11 +2,11 @@
     .name = .opaque_ui,
     .version = "0.0.0",
     .fingerprint = 0x18300732840bda52, // Changing this has security and trust implications.
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .vapor = .{
-            .url = "https://github.com/senet-toolbox/vapor/archive/refs/tags/v3.11.0.tar.gz",
-            .hash = "vapor-3.11.0-VGoNdT5RFQBn_Cs733kibtdYtnwg-_p2hYp4UXQYNPRh",
+            .url = "git+https://github.com/senet-toolbox/vapor#55c99744c9ecf21ba5c4efcb3cb06244e7b2ef2d",
+            .hash = "vapor-3.12.7-VGoNdWQxGwCoStPoXuMtSR8mODL843akDNKqkZVmozgQ",
         },
     },
     .paths = .{

@@ -170,7 +170,7 @@ pub const Chart = struct {
 
     /// Legend items switched off, by their place in the legend: a series,
     /// a stacked bar's segment or a pie's slice.
-    hidden: std.StaticBitSet(64) = .initEmpty(),
+    hidden: std.StaticBitSet(64) = .empty,
     legend_items: []LegendItem = &.{},
     references: std.array_list.Managed(Reference),
     /// Where a pie's slices lie, for finding the one under the pointer.

@@ -169,15 +169,7 @@ pub fn Collection(
         }
     }
 
-    const TaskIdType = comptime blk: {
-        const fields = @typeInfo(T).@"struct".fields;
-        for (fields) |field| {
-            if (std.mem.eql(u8, field.name, "id")) {
-                break :blk field.type;
-            }
-        }
-        unreachable;
-    };
+    const TaskIdType = @FieldType(T, "id");
 
     return struct {
         const Self = @This();

@@ -54,10 +54,10 @@ pub fn render(options: Options) void {
         .spacing(5)
         .padding(.xy(8, 2))
         .background(switch (options.tone) {
-        .neutral => .palette(.border_color_light),
-        .outline => .transparent,
-        else => .transparentize(color, 0.15),
-    })
+            .neutral => .palette(.border_color_light),
+            .outline => .transparent,
+            else => .transparentize(color, 0.15),
+        })
         .border(.round(if (options.tone == .outline) .palette(.border_color_light) else .transparent, .all(99)))
         .inlineStyle("width: fit-content; white-space: nowrap;", .{})
         .children({

@@ -12,10 +12,10 @@ const Opaque = @import("opaque_ui");
 fn refAll(comptime T: type, comptime depth: usize) void {
     if (depth == 0) return;
     @setEvalBranchQuota(100_000);
-    inline for (comptime std.meta.declarations(T)) |decl| {
-        const Value = @TypeOf(@field(T, decl.name));
+    inline for (comptime std.meta.declarations(T)) |name| {
+        const Value = @TypeOf(@field(T, name));
         if (Value == type) {
-            const Decl = @field(T, decl.name);
+            const Decl = @field(T, name);
             switch (@typeInfo(Decl)) {
                 .@"struct", .@"enum", .@"union", .@"opaque" => {
                     if (comptime std.mem.startsWith(u8, @typeName(Decl), "components.")) refAll(Decl, depth - 1);
@@ -26,13 +26,13 @@ fn refAll(comptime T: type, comptime depth: usize) void {
         }
         switch (@typeInfo(Value)) {
             .@"fn" => |info| {
-                if (info.is_generic or info.is_var_args) {
-                    _ = @field(T, decl.name);
+                if (info.is_generic or info.attrs.varargs) {
+                    _ = @field(T, name);
                 } else {
-                    _ = &@field(T, decl.name);
+                    _ = &@field(T, name);
                 }
             },
-            else => _ = @field(T, decl.name),
+            else => _ = @field(T, name),
         }
     }
 }
