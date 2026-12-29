@@ -1994,7 +1994,7 @@ pub fn Table(
                                                     .pos(.tl(.px(0), .percent(0), .absolute))
                                                     .width(.fit)
                                                     .zIndex(1000)
-                                                    .inlineStyle("transform: translate({d}px, {d}px)", .{ table.filter_right, table.filter_top })
+                                                    .transform(.translate(table.filter_right, table.filter_top, .px))
                                                     .children({
                                                     if (column.filter and table.show_filter and table.clicked_index == i) {
                                                         inline for (info.field_names, info.field_types) |name, field_type| {
@@ -2011,7 +2011,7 @@ pub fn Table(
                                                     .pos(.tl(.px(0), .percent(0), .absolute))
                                                     .width(.fit)
                                                     .zIndex(1000)
-                                                    .inlineStyle("transform: translate({d}px, {d}px)", .{ table.search_right, table.search_top })
+                                                    .transform(.translate(table.search_right, table.search_top, .px))
                                                     .children({
                                                     if (column.search and table.show_search and table.clicked_index == i) {
                                                         Search(table);
@@ -2039,7 +2039,7 @@ pub fn Table(
                             .background(.transparent)
                             .children({});
                         Box()
-                            .inlineStyle("transform: translate({d}px, {d}px)", .{ table.edit_x, table.edit_y })
+                            .transform(.translate(table.edit_x, table.edit_y, .px))
                             .pos(.tl(.percent(0), .percent(0), .absolute))
                             .zIndex(1000)
                             .children({

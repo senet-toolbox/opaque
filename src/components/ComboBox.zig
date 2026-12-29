@@ -431,7 +431,8 @@ pub fn ComboBox(comptime T: type) type {
         pub fn renderComboBox(combobox: *Self) void {
             Box()
                 .pos(.tl(.px(0), .percent(0), .absolute))
-                .inlineStyle("transform: translate({d}px, {d}px); width: {d}px", .{ combobox._x, combobox._y, combobox._width })
+                .transform(.translate(combobox._x, combobox._y, .px))
+                .width(.px(combobox._width))
                 .children({
                 if (!combobox._closed) {
                     Stack()

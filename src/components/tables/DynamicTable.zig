@@ -112,8 +112,8 @@ pub const TableStyle = struct {
     corner_bracket_color: Vapor.Types.Color = .hex("#222160"),
 
     // Edit popup
-    edit_popup_background: Vapor.Types.Color = .white,
-    edit_popup_border_color: Vapor.Types.Color = .transparentize(.black, 0.2),
+    edit_popup_background: Vapor.Types.Color = .palette(.background),
+    edit_popup_border_color: Vapor.Types.Color = .transparentize(.palette(.text_color), 0.2),
 
     // ── Borders ──────────────────────────────────────────────────────────
     border: Vapor.Types.Border = .round(.transparentize(.black, 0.2), .all(6)),
@@ -1426,7 +1426,7 @@ pub fn DynamicTable(
                 Stack()
                     .pos(.tl(.px(0), .percent(0), .absolute))
                     .zIndex(1000)
-                    .inlineStyle("transform: translate({d}px, {d}px)", .{ table.x - 4, table.y - 4 })
+                    .transform(.translate(table.x - 4, table.y - 4, .px))
                     .children({
                     if (table.editMode == .Editing) {
                         table.renderEditPopup();
@@ -1444,7 +1444,7 @@ pub fn DynamicTable(
                     Stack()
                         .shadow(.glow(2, .transparentize(.palette(.text_color), 0.05)))
                         .pos(.tl(.px(0), .percent(0), .absolute))
-                        .inlineStyle("transform: translate({d}px, {d}px)", .{ table.context_menu.x - 4, table.context_menu.y - 4 })
+                        .transform(.translate(table.context_menu.x - 4, table.context_menu.y - 4, .px))
                         .layout(.top_left)
                         .zIndex(1000)
                         .minWidth(.px(220))
@@ -2045,7 +2045,7 @@ pub fn DynamicTable(
                             .background(.transparent)
                             .children({});
                         Box()
-                            .inlineStyle("transform: translate({d}px, {d}px)", .{ table.edit_x, table.edit_y })
+                            .transform(.translate(table.edit_x, table.edit_y, .px))
                             .pos(.tl(.percent(0), .percent(0), .absolute))
                             .zIndex(1000)
                             .children({
