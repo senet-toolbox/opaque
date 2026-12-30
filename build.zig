@@ -28,7 +28,7 @@ pub fn build(b: *std.Build) void {
     // to our consumers. We must give it a name because a Zig package can expose
     // multiple modules and consumers will need to be able to specify which
     // module they want to access.
-    const mod = b.addModule("opaque_ui", .{
+    _ = b.addModule("opaque_ui", .{
         // The root source file is the "entry point" of this module. Users of
         // this module will only be able to access public declarations contained
         // in this file, which means that if you have declarations that you
@@ -41,22 +41,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-
-    // Creates an executable that will run `test` blocks from the provided module.
-    // Here `mod` needs to define a target, which is why earlier we made sure to
-    // set the releative field.
-    const mod_tests = b.addTest(.{
-        .root_module = mod,
-    });
-
-    // A run step that will run the test executable.
-    const run_mod_tests = b.addRunArtifact(mod_tests);
-
-    // A top level step for running all tests. dependOn can be called multiple
-    // times and since the two run steps do not depend on one another, this will
-    // make the two of them run in parallel.
-    const test_step = b.step("test", "Run tests");
-    test_step.dependOn(&run_mod_tests.step);
 
     // Just like flags, top level steps are also listed in the `--help` menu.
     //
@@ -73,16 +57,39 @@ pub fn build(b: *std.Build) void {
     // Only when opaque-ui is the project being built: as a dependency, its
     // vapor module can be the app's own, and the stand-in theme and config
     // would replace the app's.
-    if (b.pkg_hash.len == 0) addCheckStep(b, optimize);
+    if (b.pkg_hash.len == 0) {
+        addCheckStep(b, optimize);
+        addTestStep(b, target, optimize);
+    }
 }
 
 /// `zig build check` compiles every exported component for the browser,
 /// with check/theme.zig and check/config.zig in place of an app's.
 fn addCheckStep(b: *std.Build, optimize: std.builtin.OptimizeMode) void {
     const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .wasi });
-    const vapor_dep = b.dependency("vapor", .{ .target = wasm_target, .optimize = optimize });
-    const vapor_module = vapor_dep.module("vapor");
+    const check_obj = b.addObject(.{
+        .name = "opaque-ui-check",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("check/check.zig"),
+            .target = wasm_target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "opaque_ui", .module = standInModule(b, wasm_target, optimize) }},
+        }),
+    });
+    const check_step = b.step("check", "Type-check every exported component");
+    check_step.dependOn(&check_obj.step);
+}
 
+/// `zig build test` runs the components' `test` blocks on this machine.
+fn addTestStep(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+    const tests = b.addTest(.{ .root_module = standInModule(b, target, optimize) });
+    const test_step = b.step("test", "Run tests");
+    test_step.dependOn(&b.addRunArtifact(tests).step);
+}
+
+/// opaque-ui with vapor, and with check/ in place of an app's theme and config.
+fn standInModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    const vapor_module = b.dependency("vapor", .{ .target = target, .optimize = optimize }).module("vapor");
     const config_module = b.createModule(.{ .root_source_file = b.path("check/config.zig") });
     const theme_module = b.createModule(.{
         .root_source_file = b.path("check/theme.zig"),
@@ -90,10 +97,9 @@ fn addCheckStep(b: *std.Build, optimize: std.builtin.OptimizeMode) void {
     });
     vapor_module.addImport("config", config_module);
     vapor_module.addImport("theme", theme_module);
-
-    const ui_module = b.createModule(.{
+    return b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
-        .target = wasm_target,
+        .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "vapor", .module = vapor_module },
@@ -101,15 +107,4 @@ fn addCheckStep(b: *std.Build, optimize: std.builtin.OptimizeMode) void {
             .{ .name = "config", .module = config_module },
         },
     });
-    const check_obj = b.addObject(.{
-        .name = "opaque-ui-check",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("check/check.zig"),
-            .target = wasm_target,
-            .optimize = optimize,
-            .imports = &.{.{ .name = "opaque_ui", .module = ui_module }},
-        }),
-    });
-    const check_step = b.step("check", "Type-check every exported component");
-    check_step.dependOn(&check_obj.step);
 }

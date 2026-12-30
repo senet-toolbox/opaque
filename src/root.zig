@@ -65,6 +65,7 @@ pub const initAnimations = Components.initAnimations;
 
 test {
     _ = @import("components/charts/Chart.zig");
+    _ = @import("components/charts/Svg.zig");
     _ = @import("components/Avatar.zig");
     _ = @import("components/Badge.zig");
     _ = @import("components/Pagination.zig");
